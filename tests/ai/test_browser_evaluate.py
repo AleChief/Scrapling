@@ -129,10 +129,15 @@ async def test_browser_evaluate_invalid_expression_does_not_reserve_page(express
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "case, error_type",
-    [("nan", ValueError), ("infinite", ValueError), ("unsupported", TypeError), ("circular", ValueError)],
+    "case, message",
+    [
+        ("nan", "not JSON compliant"),
+        ("infinite", "not JSON compliant"),
+        ("unsupported", "not JSON serializable"),
+        ("circular", "Circular reference"),
+    ],
 )
-async def test_browser_evaluate_serialization_error_releases_page(case: str, error_type: type[Exception]) -> None:
+async def test_browser_evaluate_serialization_error_releases_page(case: str, message: str) -> None:
     server, session, page = _server()
     value: Any = (
         [] if case == "circular" else {"nan": float("nan"), "infinite": float("inf"), "unsupported": object()}[case]
@@ -140,12 +145,13 @@ async def test_browser_evaluate_serialization_error_releases_page(case: str, err
     if case == "circular":
         value.append(value)
     page.evaluate.return_value = value
-    with pytest.raises(error_type):
+    with pytest.raises(ValueError, match=message):
         await server.browser_evaluate("browser", "value")
     assert session.page_pool.pages[0].state == "ready"
     async with Client(server._build_server("127.0.0.1", 8000)) as client:
         result = await client.call_tool("browser_evaluate", {"session_id": "browser", "expression": "value"})
-    assert result.is_error
+    assert result.is_error and isinstance(result.content[0], TextContent)
+    assert message in result.content[0].text
     assert page.evaluate.await_count == 2
     assert session.page_pool.pages[0].state == "ready"
 

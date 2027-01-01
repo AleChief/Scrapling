@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
 from anyio import CancelScope
+from cssselect import SelectorError
 from curl_cffi.curl import CurlError
 from curl_cffi.requests import BrowserTypeLiteral
 from mcp.server import MCPServer
@@ -213,7 +214,7 @@ def _mcp_tool(tool: Callable[..., Awaitable[Any]]) -> Callable[..., Awaitable[An
     async def wrapped(*args: Any, **kwargs: Any) -> Any:
         try:
             return await tool(*args, **kwargs)
-        except (ValueError, RuntimeError, TypeError, OSError, PatchrightError, CurlError) as error:
+        except (ValueError, RuntimeError, TypeError, OSError, PatchrightError, CurlError, SelectorError) as error:
             if isinstance(error, TypeError) and not isinstance(error.__cause__, MsgspecValidationError):
                 raise
             raise ToolError(str(error)) from error
@@ -603,12 +604,11 @@ class ScraplingMCPServer:
         Return JSON-compatible values; null/undefined become null. Script effects are not undone on failure.
         Cancellation stops waiting, but may not stop the script."""
         with self._browser_page(session_id) as (_, page):
-            return dumps(
-                await page.evaluate(expression, arg=arg, isolated_context=isolated_context),
-                ensure_ascii=False,
-                allow_nan=False,
-                separators=(",", ":"),
-            )
+            result = await page.evaluate(expression, arg=arg, isolated_context=isolated_context)
+            try:
+                return dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            except TypeError as error:
+                raise ValueError(f"The expression returned a value that is not JSON-compatible: {error}") from error
 
     async def browser_screenshot(
         self,

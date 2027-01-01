@@ -2,6 +2,7 @@ from asyncio import CancelledError
 from inspect import signature
 
 import pytest
+from cssselect import SelectorSyntaxError
 from curl_cffi.curl import CurlError
 from mcp import MCPError
 from mcp.client import Client
@@ -22,6 +23,7 @@ from scrapling.core._types import Any
         RuntimeError("page busy"),
         PatchrightError("page closed"),
         CurlError("connection failed"),
+        SelectorSyntaxError("bad selector"),
         FileNotFoundError("state file missing"),
         PermissionError("state file denied"),
         IsADirectoryError("state path is a directory"),
