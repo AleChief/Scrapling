@@ -6,11 +6,11 @@ from json import dumps
 from time import monotonic
 from hmac import compare_digest
 from functools import wraps
-from contextlib import contextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 
-from anyio import CancelScope
+from anyio import CancelScope, move_on_after
 from curl_cffi.curl import CurlError
 from curl_cffi.requests import BrowserTypeLiteral
 from mcp.server import MCPServer
@@ -52,6 +52,7 @@ from scrapling.core._types import (
     Awaitable,
     Callable,
     Annotated,
+    AsyncGenerator,
     TypeAliasType,
     Set,
     Sequence,
@@ -415,6 +416,20 @@ class ScraplingMCPServer:
             session_id=session_id,
             message=f"Session '{session_id}' closed successfully.",
         )
+
+    @asynccontextmanager
+    async def _close_sessions_on_exit(self, _server: MCPServer) -> AsyncGenerator[None, None]:
+        """Close what the client left open while the event loop that owns the browsers is still running."""
+        try:
+            yield
+        finally:
+            # A browser that doesn't answer must not keep the server from exiting
+            with move_on_after(10, shield=True):
+                for session_id in list(self._sessions):
+                    try:
+                        await self.close_session(session_id)
+                    except Exception as error:
+                        log.warning(f"Failed to close session '{session_id}' at exit: {error}")
 
     async def list_sessions(self) -> List[SessionInfo]:
         """List registered sessions, their status, and effective settings."""
@@ -1036,7 +1051,7 @@ class ScraplingMCPServer:
             allowed_origins=[f"{scheme}://{host_}" for host_ in allowed_hosts for scheme in ("http", "https")],
         )
 
-    def _build_server(self, host: str, port: int) -> MCPServer:
+    def _build_server(self, host: str, port: int, lifespan: Optional[Callable[..., Any]] = None) -> MCPServer:
         """Build the MCPServer with all tools registered and the optional authentication settings applied."""
         settings: Dict[str, Any] = {
             "title": "Scrapling",
@@ -1049,6 +1064,7 @@ class ScraplingMCPServer:
                 )
             ],
             "cache_hints": {"tools/list": CacheHint(ttl_ms=3_600_000, scope="public")},
+            "lifespan": lifespan,
             "instructions": """1. Close sessions when done. Use `list_sessions` to check sessions and settings. Read needed network data before closing; closing removes access to its history.
 2. Unless the user chooses a tool, start with HTTP for low to mid protection; use browsers for strong protection or JavaScript.
 3. Use `make_request` or `browser_fetch_once` for standalone fetches; they close automatically. Use sessions for related requests or follow-up browser actions and network history.
@@ -1218,7 +1234,7 @@ class ScraplingMCPServer:
                 f"{host}:{port} can use every tool, including fetching arbitrary URLs from this machine."
             )
 
-        server = self._build_server(host, port)
+        server = self._build_server(host, port, lifespan=self._close_sessions_on_exit)
         if http:
             server.run(
                 transport="streamable-http",

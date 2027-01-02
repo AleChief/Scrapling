@@ -472,6 +472,25 @@ class TestSessionManagement:
         await server.close_session(session_id)
 
     @pytest.mark.asyncio
+    async def test_sessions_left_open_are_closed_with_the_server(self, monkeypatch):
+        """Test that a client that leaves without `close_session` doesn't leave its sessions behind"""
+        monkeypatch.setattr("scrapling.core.ai.server.AsyncStealthySession", _FakeStealthySession)
+        built = []
+        monkeypatch.setattr(MCPServer, "run", lambda server: built.append(server))
+        server = ScraplingMCPServer()
+        server.serve(False, "127.0.0.1", 8000)
+        async with Client(built[0]) as client:
+            for tool, session_id in (("browser_open", "broken"), ("browser_open", "b"), ("open_request_session", "h")):
+                result = await client.call_tool(tool, {"session_id": session_id})
+                assert not result.is_error
+            broken, browser, http = (entry.session for entry in server._sessions.values())
+            broken.close = AsyncMock(side_effect=RuntimeError("browser is gone"))
+            assert browser._is_alive and http._is_alive
+
+        broken.close.assert_awaited_once()
+        assert not browser._is_alive and not http._is_alive and not server._sessions
+
+    @pytest.mark.asyncio
     async def test_close_nonexistent_session(self, server):
         """Test closing a session that doesn't exist"""
         with pytest.raises(ValueError, match="not found"):
