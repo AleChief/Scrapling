@@ -130,7 +130,7 @@ We will go through each command in detail below.
       -p, --params TEXT                              Query parameters in format "key=value" (can be used multiple times)
       --follow-redirects / --no-follow-redirects     Whether to follow redirects (default: True)
       --verify / --no-verify                         Whether to verify SSL certificates (default: True)
-      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox).
+      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox) (default: chrome).
       --stealthy-headers / --no-stealthy-headers     Use stealthy browser headers (default: True)
       --ai-targeted                                  Extract only main content and sanitize hidden elements for AI consumption (default: False)
       --help                                         Show this message and exit.
@@ -171,7 +171,7 @@ We will go through each command in detail below.
       -p, --params TEXT                              Query parameters in format "key=value" (can be used multiple times)
       --follow-redirects / --no-follow-redirects     Whether to follow redirects (default: True)
       --verify / --no-verify                         Whether to verify SSL certificates (default: True)
-      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox).
+      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox) (default: chrome).
       --stealthy-headers / --no-stealthy-headers     Use stealthy browser headers (default: True)
       --ai-targeted                                  Extract only main content and sanitize hidden elements for AI consumption (default: False)
       --help                                         Show this message and exit.
@@ -211,7 +211,7 @@ We will go through each command in detail below.
       -p, --params TEXT                              Query parameters in format "key=value" (can be used multiple times)
       --follow-redirects / --no-follow-redirects     Whether to follow redirects (default: True)
       --verify / --no-verify                         Whether to verify SSL certificates (default: True)
-      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox).
+      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox) (default: chrome).
       --stealthy-headers / --no-stealthy-headers     Use stealthy browser headers (default: True)
       --ai-targeted                                  Extract only main content and sanitize hidden elements for AI consumption (default: False)
       --help                                         Show this message and exit.
@@ -248,7 +248,7 @@ We will go through each command in detail below.
       -p, --params TEXT                              Query parameters in format "key=value" (can be used multiple times)
       --follow-redirects / --no-follow-redirects     Whether to follow redirects (default: True)
       --verify / --no-verify                         Whether to verify SSL certificates (default: True)
-      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox).
+      --impersonate TEXT                             Browser to impersonate (e.g., chrome, firefox) (default: chrome).
       --stealthy-headers / --no-stealthy-headers     Use stealthy browser headers (default: True)
       --ai-targeted                                  Extract only main content and sanitize hidden elements for AI consumption (default: False)
       --help                                         Show this message and exit.

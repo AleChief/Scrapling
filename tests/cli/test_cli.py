@@ -264,6 +264,16 @@ class TestCLI:
         _ = runner.invoke(get, [html_url, "output.invalid"])
         # Should handle the error gracefully
 
+    @pytest.mark.parametrize("command, method", [(get, "get"), (post, "post"), (put, "put"), (delete, "delete")])
+    def test_impersonate_defaults_to_chrome(self, runner, tmp_path, html_url, command, method):
+        """Test that requests impersonate Chrome unless told otherwise, like the fetchers do"""
+        with patch(f"scrapling.fetchers.Fetcher.{method}") as mock_request:
+            mock_request.return_value = configure_selector_mock()
+
+            result = runner.invoke(command, [html_url, str(tmp_path / "output.md")])
+            assert result.exit_code == 0
+            assert mock_request.call_args[1]["impersonate"] == "chrome"
+
     def test_impersonate_comma_separated(self, runner, tmp_path, html_url):
         """Test that comma-separated impersonate values are parsed correctly"""
         output_file = tmp_path / "output.md"

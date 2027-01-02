@@ -245,7 +245,8 @@ def _common_http_options(f):
         ),
         option(
             "--impersonate",
-            help="Browser to impersonate. Can be a single browser (e.g., chrome) or comma-separated list for random selection (e.g., chrome,firefox,safari).",
+            default="chrome",
+            help="Browser to impersonate. Can be a single browser (e.g., chrome) or comma-separated list for random selection (e.g., chrome,firefox,safari). (default: chrome)",
         ),
         option(
             "--verify/--no-verify",
