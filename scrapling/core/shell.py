@@ -30,6 +30,7 @@ from scrapling.core.utils import log
 from scrapling.parser import Selector, Selectors
 from scrapling.core.custom_types import TextHandler
 from scrapling.engines.toolbelt.custom import Response
+from scrapling.engines.toolbelt.convertor import ResponseFactory
 from scrapling.core.utils._shell import _ParseHeaders, _CookieParser
 from scrapling.core._types import (
     Callable,
@@ -728,6 +729,17 @@ class Convertor:
         return Selector(root=clean_root, url=page.url, keep_comments=False)
 
     @classmethod
+    def _plain_body(cls, page: Selector) -> Optional[str]:
+        """Return the decoded body of a text response that isn't markup, like JSON, source code or CSV."""
+        if not isinstance(page, Response):
+            return None
+        headers = {name.lower(): value for name, value in page.headers.items()}
+        media_type = headers.get("content-type", "").partition(";")[0].strip().lower()
+        if media_type.endswith(("html", "xml")) or not ResponseFactory._text_content(headers):
+            return None
+        return page.body.decode(page.encoding, errors="replace")
+
+    @classmethod
     def _extract_content(
         cls,
         page: Selector,
@@ -740,6 +752,9 @@ class Convertor:
             raise TypeError("Input must be of type `Selector`")
         elif not extraction_type or extraction_type not in cls._extension_map.values():
             raise ValueError(f"Unknown extraction type: {extraction_type}")
+        elif not css_selector and (plain_body := cls._plain_body(page)) is not None:
+            # There are no tags to convert, and reading it as HTML drops indentation, blank lines and `<...>`
+            yield _ZWC_PATTERN.sub("", plain_body) if main_content_only else plain_body
         else:
             if main_content_only:
                 page = cast(Selector, page.css("body").first) or page

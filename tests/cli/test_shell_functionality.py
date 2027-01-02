@@ -1,6 +1,7 @@
 import pytest
 from unittest.mock import patch, MagicMock
 
+from scrapling.engines.toolbelt.custom import Response
 from scrapling.parser import Selector
 from scrapling.core._types import cast, extraction_types
 from scrapling.core.shell import CustomShell, CurlParser, Convertor
@@ -279,6 +280,45 @@ class TestConvertor:
         content = list(Convertor._extract_content(page, "text", css_selector=".content"))
 
         assert len(content) > 0
+
+    @pytest.mark.parametrize("extraction_type", ["markdown", "text", "html"])
+    @pytest.mark.parametrize("main_content_only", [True, False])
+    @pytest.mark.parametrize(
+        "content_type, body",
+        [
+            ("text/plain; charset=utf-8", "def f(a, b):\n    if a < b:\n\n\n        return f'<b>{a}</b>'\n"),
+            ("application/json", '{"title": "A &amp; B", "html": "<p class=\\"x\\">Hi</p>\\n"}'),
+            ("Text/CSV", "name,note\nSaw,<new>  *cheap*\n"),
+        ],
+    )
+    def test_extract_keeps_non_markup_bodies(self, content_type, body, main_content_only, extraction_type):
+        """Test that code, JSON and CSV responses are not read as HTML"""
+        page = Response(
+            url="https://example.com/file",
+            content=body,
+            status=200,
+            reason="OK",
+            cookies={},
+            headers={"Content-Type": content_type},
+            request_headers={},
+        )
+
+        assert list(Convertor._extract_content(page, extraction_type, main_content_only=main_content_only)) == [body]
+
+    @pytest.mark.parametrize("content_type", ["text/html", "application/xhtml+xml", "application/xml", ""])
+    def test_extract_still_converts_markup_bodies(self, content_type):
+        """Test that markup and responses without a content type are converted as before"""
+        page = Response(
+            url="https://example.com/",
+            content="<html><body><h1>Title</h1></body></html>",
+            status=200,
+            reason="OK",
+            cookies={},
+            headers={"content-type": content_type},
+            request_headers={},
+        )
+
+        assert "".join(Convertor._extract_content(page, "markdown")) == "Title\n====="
 
     def test_write_to_file(self, sample_html, tmp_path):
         """Test writing content to files"""
